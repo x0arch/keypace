@@ -50,6 +50,9 @@ final class TypingEngine: ObservableObject {
     private var committedIncorrect: Int = 0
     private var committedExtra: Int = 0
     private var committedMissed: Int = 0
+    private var committedWpmCorrect: Int = 0
+    private var committedWpmSpaces: Int = 0
+    private var committedRawSpaces: Int = 0
     private var drillCharHits: [Character: Int] = [:]
     private var drillCharErrors: [Character: Int] = [:]
     private var lastSampledTotalChars: Int = 0
@@ -127,6 +130,9 @@ final class TypingEngine: ObservableObject {
         committedIncorrect = 0
         committedExtra = 0
         committedMissed = 0
+        committedWpmCorrect = 0
+        committedWpmSpaces = 0
+        committedRawSpaces = 0
         drillCharHits.removeAll(keepingCapacity: true)
         drillCharErrors.removeAll(keepingCapacity: true)
         resetToken &+= 1
@@ -212,7 +218,7 @@ final class TypingEngine: ObservableObject {
         if settings.modeKind == .words,
            currentWordIndex == words.count - 1,
            currentInput == target {
-            commitWord(target: target, typed: currentInput)
+            commitWord(target: target, typed: currentInput, followedBySpace: false)
             currentInput = ""
             currentWordIndex += 1
             finishTest()
@@ -269,7 +275,7 @@ final class TypingEngine: ObservableObject {
         }
         totalKeystrokes += 1
 
-        commitWord(target: target, typed: currentInput)
+        commitWord(target: target, typed: currentInput, followedBySpace: true)
         currentInput = ""
         currentWordIndex += 1
         cursorCharCount += 1
@@ -311,6 +317,7 @@ final class TypingEngine: ObservableObject {
                 committedIncorrect = max(0, committedIncorrect - diff.incorrect)
                 committedExtra = max(0, committedExtra - diff.extra)
                 committedMissed = max(0, committedMissed - diff.missed)
+                committedRawSpaces = max(0, committedRawSpaces - 1)
                 currentInput = popped
                 cursorCharCount = max(0, cursorCharCount - 1)
                 if settings.modeKind == .words {
@@ -355,19 +362,27 @@ final class TypingEngine: ObservableObject {
         let elapsed = Date().timeIntervalSince(start)
 
         let wholeSec = Int(floor(elapsed))
-        if wholeSec > lastSampledSecond {
-            while lastSampledSecond < wholeSec {
+        let targetSec = activeSettings.modeKind == .time
+            ? min(wholeSec, activeSettings.timeSeconds)
+            : wholeSec
+        if targetSec > lastSampledSecond {
+            while lastSampledSecond < targetSec {
                 lastSampledSecond += 1
                 recordSecondSample(second: lastSampledSecond)
             }
             if activeSettings.modeKind == .time {
-                updateCounterText(elapsed: wholeSec)
+                updateCounterText(elapsed: targetSec)
             }
         }
 
         if activeSettings.modeKind == .time && elapsed >= Double(activeSettings.timeSeconds) {
             if !currentInput.isEmpty && currentWordIndex < words.count {
-                commitWord(target: words[currentWordIndex], typed: currentInput)
+                commitWord(
+                    target: words[currentWordIndex],
+                    typed: currentInput,
+                    followedBySpace: false,
+                    isPartialTimeEnd: true
+                )
                 currentInput = ""
                 currentWordIndex += 1
             }
@@ -399,8 +414,8 @@ final class TypingEngine: ObservableObject {
 
     private func recordSecondSample(second: Int) {
         let stats = currentCharCounts(includeCurrent: true)
-        let totalNow = stats.correct + stats.incorrect + stats.extra + stats.spaces
-        let correctNow = stats.correct + stats.spaces
+        let totalNow = stats.correct + stats.incorrect + stats.extra + stats.rawSpaces
+        let correctNow = stats.wpmCorrect + stats.wpmSpaces
 
         let minuteFactor = 60.0 / Double(max(1, second)) / 5.0
         let cumWpm = Int(round(Double(correctNow) * minuteFactor))
@@ -423,7 +438,7 @@ final class TypingEngine: ObservableObject {
 
     private func finishTest() {
         stopTimer()
-        let elapsed = max(1.0, startTime.map { Date().timeIntervalSince($0) } ?? 1.0)
+        let elapsed = max(0.5, startTime.map { Date().timeIntervalSince($0) } ?? 1.0)
         let durationSec = activeSettings.modeKind == .time
             ? activeSettings.timeSeconds
             : max(1, Int(round(elapsed)))
@@ -433,10 +448,13 @@ final class TypingEngine: ObservableObject {
         }
 
         let counts = currentCharCounts(includeCurrent: false)
-        let effectiveCorrect = counts.correct + counts.spaces
-        let effectiveTotal = counts.correct + counts.incorrect + counts.extra + counts.spaces
+        let effectiveCorrect = counts.wpmCorrect + counts.wpmSpaces
+        let effectiveTotal = counts.correct + counts.incorrect + counts.extra + counts.rawSpaces
 
-        let minutes = max(1.0 / 60.0, elapsed / 60.0)
+        let effectiveSeconds: Double = activeSettings.modeKind == .time
+            ? Double(activeSettings.timeSeconds)
+            : elapsed
+        let minutes = max(1.0 / 60.0, effectiveSeconds / 60.0)
         let finalWpm = Int(round(Double(effectiveCorrect) / 5.0 / minutes))
         let finalRaw = Int(round(Double(effectiveTotal) / 5.0 / minutes))
         if timeline.count == 1, let only = timeline.first {
@@ -504,12 +522,32 @@ final class TypingEngine: ObservableObject {
         store?.recordSession(session)
     }
 
-    private func commitWord(target: String, typed: String) {
+    private func commitWord(
+        target: String,
+        typed: String,
+        followedBySpace: Bool,
+        isPartialTimeEnd: Bool = false
+    ) {
         let diff = Self.wordDiffCounts(target: target, typed: typed)
         committedCorrect &+= diff.correct
         committedIncorrect &+= diff.incorrect
         committedExtra &+= diff.extra
-        committedMissed &+= diff.missed
+        if !isPartialTimeEnd {
+            committedMissed &+= diff.missed
+        }
+        if followedBySpace {
+            committedRawSpaces &+= 1
+        }
+        if isPartialTimeEnd {
+            if diff.incorrect == 0 && diff.extra == 0 {
+                committedWpmCorrect &+= diff.correct
+            }
+        } else if typed == target {
+            committedWpmCorrect &+= diff.correct
+            if followedBySpace {
+                committedWpmSpaces &+= 1
+            }
+        }
         typedWords.append(typed)
     }
 
@@ -532,22 +570,34 @@ final class TypingEngine: ObservableObject {
         return (correct, incorrect, extra, missed)
     }
 
-    private func currentCharCounts(includeCurrent: Bool) -> (correct: Int, incorrect: Int, extra: Int, missed: Int, spaces: Int) {
+    private func currentCharCounts(includeCurrent: Bool) -> (
+        correct: Int,
+        incorrect: Int,
+        extra: Int,
+        missed: Int,
+        wpmCorrect: Int,
+        wpmSpaces: Int,
+        rawSpaces: Int
+    ) {
         var correct = committedCorrect
         var incorrect = committedIncorrect
         var extra = committedExtra
         let missed = committedMissed
-        var spaces = max(0, typedWords.count - 1)
+        var wpmCorrect = committedWpmCorrect
+        let wpmSpaces = committedWpmSpaces
+        let rawSpaces = committedRawSpaces
 
         if includeCurrent && !currentInput.isEmpty && currentWordIndex < words.count {
-            if !typedWords.isEmpty { spaces += 1 }
             let cur = Self.wordDiffCounts(target: words[currentWordIndex], typed: currentInput)
             correct &+= cur.correct
             incorrect &+= cur.incorrect
             extra &+= cur.extra
+            if cur.incorrect == 0 && cur.extra == 0 {
+                wpmCorrect &+= cur.correct
+            }
         }
 
-        return (correct, incorrect, extra, missed, spaces)
+        return (correct, incorrect, extra, missed, wpmCorrect, wpmSpaces, rawSpaces)
     }
 
     private func computeConsistency() -> Int {
@@ -556,6 +606,7 @@ final class TypingEngine: ObservableObject {
         guard mean > 0 else { return 0 }
         let variance = perSecondRaw.reduce(0) { $0 + pow($1 - mean, 2) } / Double(perSecondRaw.count)
         let cov = sqrt(variance) / mean
-        return max(0, min(100, Int(round((1.0 - min(1.0, cov)) * 100.0))))
+        let kogasa = 100.0 * (1.0 - tanh(cov + pow(cov, 3) / 3.0 + pow(cov, 5) / 5.0))
+        return max(0, min(100, Int(round(kogasa))))
     }
 }

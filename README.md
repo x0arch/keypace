@@ -15,6 +15,7 @@ A minimal native iOS typing speed test and adaptive drill trainer built with Swi
 ## Features
 
 - **Modes:** Time (`15`, `30`, `60`, `120` s) and Words (`10`, `25`, `50`, `100`).
+- **Scoring:** Monkeytype-compatible net WPM (fully correct words and spaces only), Raw WPM, keystroke accuracy, and Kogasa (`tanh`) consistency.
 - **Display & Motion:** `tape` and `lines` text layouts driven by additive `CASpringAnimation` motion, smooth caret (`line`, `block`, `under`), optional live WPM/progress counter, font sizes (`24`, `28`, `32`), dark and OLED black (`#000`) themes.
 - **Languages & Adaptive Training (10):** English, Russian, German, French, Spanish, Italian, Portuguese, Polish, Ukrainian, and Turkish — all supporting 3-drill calibration, per-key accuracy and mistake weight tracking, weak-key focus drills, level/XP progression, auto mode, and full alphabet mastery completion.
 - **Feedback:** CoreHaptics keypress vibration toggle and built-in key sound profiles (`off`, `click`, `soft`).
