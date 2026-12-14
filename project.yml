@@ -40,3 +40,21 @@ targets:
       - sdk: AudioToolbox.framework
       - sdk: CoreHaptics.framework
       - sdk: AVFoundation.framework
+  keypaceTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.keypace.ios.tests
+    dependencies:
+      - target: keypace
+schemes:
+  keypace:
+    build:
+      targets:
+        keypace: all
+    test:
+      targets:
+        - keypaceTests

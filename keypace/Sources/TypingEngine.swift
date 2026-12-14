@@ -36,7 +36,8 @@ final class TypingEngine: ObservableObject {
     var onCounterChanged: ((String, Double) -> Void)?
 
     private var timer: Timer?
-    private var startTime: Date?
+    private let now: () -> TimeInterval
+    private var startTime: TimeInterval?
     private var lastSampledSecond: Int = 0
     private var timeline: [TestSecondPoint] = []
     private var totalKeystrokes: Int = 0
@@ -59,7 +60,8 @@ final class TypingEngine: ObservableObject {
     private var resignObserver: NSObjectProtocol?
     private weak var store: AppStore?
 
-    init() {
+    init(now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        self.now = now
         resignObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.willResignActiveNotification,
             object: nil,
@@ -98,17 +100,13 @@ final class TypingEngine: ObservableObject {
     }
 
     func startNewTest(settings: AppSettings) {
-        stopTimer()
-        activeSettings = settings
         let count = settings.modeKind == .words ? settings.wordsCount : max(80, settings.timeSeconds * 3)
         let generated = store?.generateWords(for: settings, count: count)
             ?? WordBank.generateWords(for: settings.language, count: count)
-        resetState(with: generated, settings: settings)
+        startNewTest(with: generated, settings: settings)
     }
 
     func repeatSameWords(settings: AppSettings) {
-        stopTimer()
-        activeSettings = settings
         let seed = lastSession?.wordResults.map(\.target) ?? words
         let nextWords: [String]
         if seed.isEmpty {
@@ -117,10 +115,12 @@ final class TypingEngine: ObservableObject {
         } else {
             nextWords = seed
         }
-        resetState(with: nextWords, settings: settings)
+        startNewTest(with: nextWords, settings: settings)
     }
 
-    private func resetState(with newWords: [String], settings: AppSettings) {
+    func startNewTest(with newWords: [String], settings: AppSettings) {
+        stopTimer()
+        activeSettings = settings
         words = newWords
         typedWords = []
         currentWordIndex = 0
@@ -163,6 +163,7 @@ final class TypingEngine: ObservableObject {
     // MARK: - Input Handling
 
     func handleCharacter(_ ch: String, settings: AppSettings) {
+        tick()
         activeSettings = settings
         if case .finished = phase { return }
         guard currentWordIndex < words.count else { return }
@@ -255,6 +256,7 @@ final class TypingEngine: ObservableObject {
     }
 
     func handleSpace(settings: AppSettings) {
+        tick()
         activeSettings = settings
         guard phase == .typing else { return }
         guard currentWordIndex < words.count else { return }
@@ -299,6 +301,7 @@ final class TypingEngine: ObservableObject {
     }
 
     func handleBackspace(settings: AppSettings) {
+        tick()
         activeSettings = settings
         guard phase == .typing else { return }
 
@@ -331,7 +334,7 @@ final class TypingEngine: ObservableObject {
 
     private func beginTypingIfNeeded(settings: AppSettings) {
         guard phase == .idle else { return }
-        startTime = Date()
+        startTime = now()
         withAnimation(.easeOut(duration: 0.15)) {
             phase = .typing
         }
@@ -357,9 +360,10 @@ final class TypingEngine: ObservableObject {
         timer = nil
     }
 
+    // Sample before editing too: the main run loop can deliver a key before a delayed timer.
     private func tick() {
         guard phase == .typing, let start = startTime else { return }
-        let elapsed = Date().timeIntervalSince(start)
+        let elapsed = now() - start
 
         let wholeSec = Int(floor(elapsed))
         let targetSec = activeSettings.modeKind == .time
@@ -438,7 +442,7 @@ final class TypingEngine: ObservableObject {
 
     private func finishTest() {
         stopTimer()
-        let elapsed = max(0.5, startTime.map { Date().timeIntervalSince($0) } ?? 1.0)
+        let elapsed = max(0.5, startTime.map { now() - $0 } ?? 1.0)
         let durationSec = activeSettings.modeKind == .time
             ? activeSettings.timeSeconds
             : max(1, Int(round(elapsed)))
