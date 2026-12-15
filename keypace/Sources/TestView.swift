@@ -67,9 +67,8 @@ struct TestView: View {
         ZStack {
             HiddenKeyboardInput(
                 isFocused: $isKeyboardFocused,
-                onCharacter: { engine.handleCharacter($0, settings: store.settings) },
-                onBackspace: { engine.handleBackspace(settings: store.settings) },
-                onSpace: { engine.handleSpace(settings: store.settings) }
+                engine: engine,
+                settings: { store.settings }
             )
             .frame(width: 1, height: 1)
             .opacity(0.01)

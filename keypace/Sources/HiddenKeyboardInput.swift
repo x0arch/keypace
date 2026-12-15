@@ -3,9 +3,8 @@ import UIKit
 
 struct HiddenKeyboardInput: UIViewRepresentable {
     @Binding var isFocused: Bool
-    var onCharacter: (String) -> Void
-    var onBackspace: () -> Void
-    var onSpace: () -> Void
+    let engine: TypingEngine
+    let settings: () -> AppSettings
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -14,21 +13,8 @@ struct HiddenKeyboardInput: UIViewRepresentable {
     func makeUIView(context: Context) -> DirectKeyInputView {
         let view = DirectKeyInputView()
         let coordinator = context.coordinator
-        view.onCharacter = { ch in
-            MainActor.assumeIsolated {
-                coordinator.parent.onCharacter(ch)
-            }
-        }
-        view.onBackspace = {
-            MainActor.assumeIsolated {
-                coordinator.parent.onBackspace()
-            }
-        }
-        view.onSpace = {
-            MainActor.assumeIsolated {
-                coordinator.parent.onSpace()
-            }
-        }
+        view.engine = engine
+        view.settings = { coordinator.parent.settings() }
         view.onFocusChanged = { focused in
             MainActor.assumeIsolated {
                 coordinator.lastDesiredFocus = focused
@@ -43,6 +29,7 @@ struct HiddenKeyboardInput: UIViewRepresentable {
     func updateUIView(_ uiView: DirectKeyInputView, context: Context) {
         context.coordinator.parent = self
         uiView.desiredFocus = isFocused
+        uiView.syncWord()
 
         guard context.coordinator.lastDesiredFocus != isFocused else { return }
         context.coordinator.lastDesiredFocus = isFocused
@@ -72,40 +59,30 @@ struct HiddenKeyboardInput: UIViewRepresentable {
     }
 }
 
-final class DirectKeyInputView: UIView, UIKeyInput, UITextInputTraits {
-    var onCharacter: ((String) -> Void)?
-    var onBackspace: (() -> Void)?
-    var onSpace: (() -> Void)?
+final class DirectKeyInputView: UITextField, UITextFieldDelegate {
+    weak var engine: TypingEngine?
+    var settings: (() -> AppSettings)?
     var onFocusChanged: ((Bool) -> Void)?
-    var desiredFocus: Bool = false
-
-    // MARK: - UITextInputTraits
-    var autocorrectionType: UITextAutocorrectionType = .no
-    var autocapitalizationType: UITextAutocapitalizationType = .none
-    var spellCheckingType: UITextSpellCheckingType = .no
-    var smartQuotesType: UITextSmartQuotesType = .no
-    var smartDashesType: UITextSmartDashesType = .no
-    var smartInsertDeleteType: UITextSmartInsertDeleteType = .no
-    var inlinePredictionType: UITextInlinePredictionType = .no
-    @available(iOS 18.0, *)
-    var writingToolsBehavior: UIWritingToolsBehavior {
-        get { .none }
-        set {}
-    }
-
-    @available(iOS 18.0, *)
-    var mathExpressionCompletionType: UITextMathExpressionCompletionType {
-        get { .no }
-        set {}
-    }
-    var keyboardType: UIKeyboardType = .default
-    var keyboardAppearance: UIKeyboardAppearance = .dark
-    var returnKeyType: UIReturnKeyType = .default
+    var desiredFocus = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .clear
-        isUserInteractionEnabled = false
+        delegate = self
+        addTarget(self, action: #selector(wordChanged), for: .editingChanged)
+        autocorrectionType = .no
+        autocapitalizationType = .none
+        spellCheckingType = .no
+        smartQuotesType = .no
+        smartDashesType = .no
+        smartInsertDeleteType = .no
+        inlinePredictionType = .no
+        if #available(iOS 18.0, *) {
+            writingToolsBehavior = .none
+            mathExpressionCompletionType = .no
+        }
+        keyboardAppearance = .dark
+        textColor = .clear
+        tintColor = .clear
         inputAssistantItem.leadingBarButtonGroups = []
         inputAssistantItem.trailingBarButtonGroups = []
 
@@ -125,10 +102,6 @@ final class DirectKeyInputView: UIView, UIKeyInput, UITextInputTraits {
     deinit {
         NotificationCenter.default.removeObserver(self)
     }
-
-    override var canBecomeFirstResponder: Bool { true }
-
-    var hasText: Bool { true }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -166,31 +139,33 @@ final class DirectKeyInputView: UIView, UIKeyInput, UITextInputTraits {
         }
     }
 
-    func insertText(_ text: String) {
-        if text.utf8.count == 1, let byte = text.utf8.first {
-            if byte == 32 || byte == 10 || byte == 13 {
-                onSpace?()
-            } else if byte >= 65 && byte <= 90 {
-                onCharacter?(String(UnicodeScalar(byte + 32)))
-            } else if byte >= 33 && byte < 127 {
-                onCharacter?(text)
-            }
-            return
-        }
-        if text == ". " {
-            onSpace?()
-            return
-        }
-        for ch in text {
-            if ch == " " || ch == "\n" || ch == "\r" {
-                onSpace?()
-            } else if !ch.unicodeScalars.allSatisfy({ $0.value < 32 }) {
-                onCharacter?(String(ch).lowercased())
-            }
+    // Keep only the active word as keyboard context, including after a restart.
+    func syncWord() {
+        guard markedTextRange == nil, let engine, text != engine.currentInput else { return }
+        text = engine.currentInput
+    }
+
+    @objc private func wordChanged() {
+        guard markedTextRange == nil, let engine, let settings else { return }
+        engine.applyKeyboardEdit(text ?? "", settings: settings())
+        syncWord()
+    }
+
+    override func deleteBackward() {
+        if hasText || markedTextRange != nil {
+            super.deleteBackward()
+        } else if let settings {
+            // Backspace at a word boundary can reopen the preceding mistake.
+            engine?.handleBackspace(settings: settings())
+            syncWord()
         }
     }
 
-    func deleteBackward() {
-        onBackspace?()
+    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        if let settings {
+            engine?.handleSpace(settings: settings())
+            syncWord()
+        }
+        return false
     }
 }
