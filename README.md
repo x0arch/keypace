@@ -1,7 +1,7 @@
 # keypace
 
 <p align="left">
-  <img src="keypace/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="72" height="72" alt="keypace icon">
+  <img src="docs/icon.png" width="72" height="72" alt="keypace icon">
 </p>
 
 Take a 15-second typing test on your iPhone, see which keys slow you down, then practice them in a focused drill. Your history stays on the device.
