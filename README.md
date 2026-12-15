@@ -22,25 +22,17 @@ Take a 15-second typing test on your iPhone, see which keys slow you down, then 
 - **Stats & Export:** Personal bests split by `words` / `time`, period filters (`day`, `week`, `month`, `all time`), separate `tests` / `training` session history, and one-tap CSV export (`ShareLink`) with formula-injection protection.
 - **Local-only Security:** Zero network permissions or analytics; preferences and session history stay on-device encrypted at rest with iOS `NSFileProtectionComplete` (`.completeFileProtection`) and bounded JSON reads (`16 MiB` limit).
 
-## Build & Sideloading
+## Install
 
-### Local Xcode Build
+Requires iOS 17.0+. Download `keypace.ipa` from [Releases](https://github.com/x0arch/keypace/releases) and sideload it with AltStore, SideStore, TrollStore, or another signer.
 
-Supports iOS 17.0+ (uses Liquid Glass on iOS 26 and `.ultraThinMaterial` fallback on iOS 17–18). Building requires Xcode on macOS with the `iOS 26.0` SDK and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
+To build from source (Xcode + [XcodeGen](https://github.com/yonaskolb/XcodeGen)):
 
 ```bash
 brew install xcodegen
 xcodegen generate
 open keypace.xcodeproj
 ```
-
-### Scoring tests
-
-Choose an iPhone simulator in Xcode and press Cmd+U. The tests advance a simulated clock across the deadline without waiting for a real timer.
-
-### GitHub Actions (Unsigned IPA)
-
-The included workflow ([`.github/workflows/build-ipa.yml`](.github/workflows/build-ipa.yml)) runs the scoring tests on an iPhone simulator and builds an unsigned release `keypace.ipa` artifact on `macos-26` on push to `main` or manual `workflow_dispatch`. Pushing a `v*` tag (for example `v1.0`) also attaches `keypace.ipa` to the corresponding GitHub Release automatically.
 
 ## License & Assets
 
