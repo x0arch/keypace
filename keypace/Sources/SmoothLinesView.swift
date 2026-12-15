@@ -482,32 +482,22 @@ final class SmoothLinesUIView: UIView {
 
         guard count > 0, bounds.width > 0 else { return }
 
-        let availW = max(120, bounds.width - charW)
-        var currentLine = 0
-        var baseCursorX: CGFloat = 0
-
-        for i in 0..<count {
-            let targetCount = i < snapshot.words.count ? snapshot.words[i].count : wordLabels[i].tag
-            let wordBaseW = CGFloat(targetCount) * charW
-            if baseCursorX > 0 && baseCursorX + wordBaseW > availW {
-                currentLine += 1
-                baseCursorX = 0
-            }
-            wordLines[i] = currentLine
-            baseCursorX += CGFloat(targetCount + 1) * charW
-        }
-
+        let availW = max(0, bounds.width - max(11, charW))
+        var line = 0
         var lineX: CGFloat = 0
-        var lastLine = -1
         for i in 0..<count {
-            let line = wordLines[i]
-            if line != lastLine {
-                lineX = 0
-                lastLine = line
-            }
             let lbl = wordLabels[i]
             let spanCount = lbl.tag
             let textW = CGFloat(spanCount) * charW
+            if lineX > 0 && lineX + textW > availW {
+                line += 1
+                lineX = 0
+            }
+            // Keep the insertion point visible even for input wider than a full row.
+            if i == snapshot.currentWordIndex && textW > availW {
+                lineX = min(0, availW - CGFloat(snapshot.currentInput.count) * charW)
+            }
+            wordLines[i] = line
             let y = CGFloat(line) * rowH
 
             wordOriginsX[i] = lineX
@@ -549,7 +539,7 @@ final class SmoothLinesUIView: UIView {
             let w: CGFloat = 2.5
             let h: CGFloat = effFontSize + 8
             targetCaretFrame = CGRect(
-                x: cursorX - 1.75,
+                x: max(0, cursorX - 1.75),
                 y: lineY + (rowH - h) / 2.0,
                 width: w,
                 height: h
