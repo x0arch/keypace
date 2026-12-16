@@ -1,16 +1,31 @@
-# keypace
-
-<p align="left">
-  <img src="docs/icon.png" width="72" height="72" alt="keypace icon">
+<p align="center">
+  <img src="docs/icon.png" width="96" height="96" alt="Keypace icon">
 </p>
 
-Take a 15-second typing test on your iPhone, see which keys slow you down, then practice them in a focused drill. Your history stays on the device.
+<h1 align="center">Keypace</h1>
 
-## Screenshots
+<p align="center">
+  Take a 15-second typing test on iPhone and practice the keys that slow you down.
+</p>
 
-| Test | Stats | Settings |
-|---|---|---|
-| ![Test screen](docs/screenshots/test.png) | ![Stats screen](docs/screenshots/stats.png) | ![Settings screen](docs/screenshots/settings.png) |
+<p align="center">
+  <a href="https://github.com/x0arch/keypace/releases/latest/download/keypace.ipa"><b>Download IPA</b></a> ·
+  <a href="#install">How to sign</a> ·
+  <a href="https://github.com/x0arch/keypace/releases">All downloads</a>
+</p>
+
+<p align="center">iPhone · iOS 17+ · Unsigned IPA, requires your own signature</p>
+
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="LICENSE">License</a> ·
+  <a href="https://github.com/x0arch/keypace/issues">Report an issue</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/test.png" width="42%" alt="Timed typing test">
+  <img src="docs/screenshots/stats.png" width="42%" alt="Typing speed and session history">
+</p>
 
 ## Features
 
@@ -22,17 +37,31 @@ Take a 15-second typing test on your iPhone, see which keys slow you down, then 
 - **Stats & Export:** Personal bests split by `words` / `time`, period filters (`day`, `week`, `month`, `all time`), separate `tests` / `training` session history, and one-tap CSV export (`ShareLink`) with formula-injection protection.
 - **Local-only Security:** Zero network permissions or analytics; preferences and session history stay on-device encrypted at rest with iOS `NSFileProtectionComplete` (`.completeFileProtection`) and bounded JSON reads (`16 MiB` limit).
 
+<details>
+<summary>Preview the layout and theme settings</summary>
+
+<img src="docs/screenshots/settings.png" width="320" alt="Keypace settings">
+
+</details>
+
 ## Install
 
-Requires iOS 17.0+. Download `keypace.ipa` from [Releases](https://github.com/x0arch/keypace/releases) and sideload it with AltStore, SideStore, TrollStore, or another signer.
+1. Download the [unsigned IPA](https://github.com/x0arch/keypace/releases/latest/download/keypace.ipa) to Files on your iPhone.
+2. In a configured signing app such as AltStore or SideStore, open **My Apps**, tap **+** and select `keypace.ipa`. Let the app sign and install Keypace.
+3. Open Keypace, choose **Time → 15 s** and start typing. Check your result in Stats. History stays on this device.
 
-To build from source (Xcode + [XcodeGen](https://github.com/yonaskolb/XcodeGen)):
+The v1.5 download reports version 1.4 (build 5) in its app metadata.
+
+<details>
+<summary>Build with Xcode and XcodeGen</summary>
 
 ```bash
 brew install xcodegen
 xcodegen generate
 open keypace.xcodeproj
 ```
+
+</details>
 
 ## License & Assets
 

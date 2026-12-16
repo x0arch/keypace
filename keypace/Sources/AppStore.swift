@@ -55,8 +55,8 @@ final class AppStore: ObservableObject {
     private let trainingURL: URL
     private let persistQueue = DispatchQueue(label: "app.keypace.persist", qos: .utility)
 
-    init() {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+    init(directory: URL? = nil) {
+        let docs = directory ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         self.settingsURL = docs.appendingPathComponent("keypace-settings.json")
         self.sessionsURL = docs.appendingPathComponent("keypace-sessions.json")

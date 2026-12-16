@@ -10,10 +10,16 @@ jobs:
   build:
     runs-on: macos-26
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Check release version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw keypace/Info.plist)
+          test "$GITHUB_REF_NAME" = "v$version"
 
       - name: Check Xcode and SDKs
         run: |
@@ -57,21 +63,31 @@ jobs:
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/keypace.app Payload/
           zip -r -9 keypace.ipa Payload
-          ls -lh keypace.ipa
+          unzip -tq keypace.ipa
+          shasum -a 256 keypace.ipa > SHA256SUMS.txt
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: keypace-ipa
-          path: keypace.ipa
+          path: |
+            keypace.ipa
+            SHA256SUMS.txt
 
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+  release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: keypace-ipa
+      - name: Prepare unsigned IPA for review
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" keypace.ipa --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" keypace.ipa --title "$GITHUB_REF_NAME" --generate-notes
-          fi
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" keypace.ipa SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
+            --draft --verify-tag --generate-notes --notes "Unsigned IPA for iPhone running iOS 17 or later. Sign before installation."
