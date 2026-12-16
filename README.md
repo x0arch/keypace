@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/x0arch/keypace/releases/latest/download/keypace.ipa"><b>Download IPA</b></a> ·
-  <a href="#install">How to sign</a> ·
-  <a href="https://github.com/x0arch/keypace/releases">All downloads</a>
+  <a href="https://github.com/x0arch/keypace/releases/latest/download/keypace.ipa"><b>Get&nbsp;IPA</b></a> ·
+  <a href="#install">Signing</a> ·
+  <a href="https://github.com/x0arch/keypace/releases">All&nbsp;downloads</a>
 </p>
 
 <p align="center">iPhone · iOS 17+ · Unsigned IPA, requires your own signature</p>
@@ -19,7 +19,7 @@
 <p align="center">
   <a href="#features">Features</a> ·
   <a href="LICENSE">License</a> ·
-  <a href="https://github.com/x0arch/keypace/issues">Report an issue</a>
+  <a href="https://github.com/x0arch/keypace/issues">Issues</a>
 </p>
 
 <p align="center">
